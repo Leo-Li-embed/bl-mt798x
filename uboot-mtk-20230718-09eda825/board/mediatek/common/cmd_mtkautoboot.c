@@ -13,10 +13,43 @@
 #include <vsprintf.h>
 #include <linux/types.h>
 
+#ifdef CONFIG_BUTTON_GPIO
+#include <common.h>
+#include <button.h>
+#endif
+
 #include "autoboot_helper.h"
 
 static const struct bootmenu_entry *menu_entries;
 static u32 menu_count;
+
+#ifdef CONFIG_BUTTON_GPIO
+static int do_check_reset_to_failsafe(void)
+{
+    struct udevice *btn_dev;
+    int ret;
+    
+    ret = button_get_by_label("reset", &btn_dev);
+    if (ret) {
+        printf("Reset button not found\n");
+        return CMD_RET_FAILURE;
+    }
+    
+    enum button_state_t state = button_get_state(btn_dev);
+    
+    if (state == BUTTON_ON) {
+        printf("Reset button: PRESSED, enter failsafe mode\n");
+		run_command("httpd", 0);
+        return 0;
+    } else if (state == BUTTON_OFF) {
+        printf("Reset button: RELEASED, continue autoboot\n");
+        return 0;
+    }
+    
+    printf("Error reading button state\n");
+    return CMD_RET_FAILURE;
+}
+#endif
 
 static int do_mtkautoboot(struct cmd_tbl *cmdtp, int flag, int argc,
 			  char *const argv[])
@@ -28,6 +61,11 @@ static int do_mtkautoboot(struct cmd_tbl *cmdtp, int flag, int argc,
 	int delay = -1;
 #ifdef CONFIG_MEDIATEK_BOOTMENU_COUNTDOWN
 	const char *delay_str;
+#endif
+
+/* First check if reset button is pressed in uboot */
+#ifdef CONFIG_BUTTON_GPIO
+	do_check_reset_to_failsafe();
 #endif
 
 	board_bootmenu_entries(&menu_entries, &menu_count);
