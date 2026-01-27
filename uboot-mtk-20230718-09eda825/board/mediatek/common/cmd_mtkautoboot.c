@@ -68,6 +68,12 @@ static int do_mtkautoboot(struct cmd_tbl *cmdtp, int flag, int argc,
 	do_check_reset_to_failsafe();
 #endif
 
+/* Second check if os_type is ubuntu */
+	if (strcmp(env_get("os_type"), "ubuntu") == 0) {
+		run_command("run boot_ubuntu", 0);
+		return CMD_RET_SUCCESS;
+	}
+
 	board_bootmenu_entries(&menu_entries, &menu_count);
 
 	if (!menu_entries || !menu_count) {
